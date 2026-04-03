@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>A Private Menu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,600&family=Josefin+Sans:wght@100;200;300;400&display=swap" rel="stylesheet">
+  <style>
+    /* =============================================
+       RESET & BASE
+    ============================================= */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #0a0805;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    button { cursor: pointer; border: none; background: none; }
+
+    /* =============================================
+       SLIDE SYSTEM
+    ============================================= */
+    #slides-container {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      /* Default: off-screen right */
+      transform: translateX(100%);
+      transition: transform 0.9s cubic-bezier(0.76, 0, 0.24, 1);
+      will-change: transform;
+    }
+
+    .slide.is-prev  { transform: translateX(-100%); }
+    .slide.is-active { transform: translateX(0); }
+
+    /* Content fade-in when slide becomes active */
+    .slide-inner {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.55s ease 0.25s, transform 0.55s ease 0.25s;
+    }
+    .slide.is-active .slide-inner {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* =============================================
+       HAMBURGER BUTTON
+    ============================================= */
+    #menu-btn {
+      position: fixed;
+      top: 22px; right: 24px;
+      z-index: 1000;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      mix-blend-mode: difference;
+      transition: opacity 0.2s;
+    }
+    #menu-btn span {
+      display: block;
+      width: 24px; height: 1px;
+      background: #fff;
+      transition: transform 0.35s ease, opacity 0.35s ease;
+      transform-origin: center;
+    }
+    #menu-btn.open span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+    #menu-btn.open span:nth-child(2) { opacity: 0; transform: scaleX(0); }
+    #menu-btn.open span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
+    /* =============================================
+       NAV OVERLAY
+    ============================================= */
+    #nav-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(7, 5, 3, 0.97);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 80px 40px 60px;
+    }
+    #nav-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .nav-inner {
+      max-width: 420px;
+      width: 100%;
+    }
+
+    .nav-header {
+      font-family: 'Josefin Sans', sans-serif;
+      font-weight: 200;
+      font-size: 9px;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      color: #3d3325;
+      text-align: center;
+      margin-bottom: 52px;
+    }
+
+    .nav-section { margin-bottom: 32px; }
+
+    .nav-section-label {
+      font-family: 'Josefin Sans', sans-serif;
+      font-weight: 200;
+      font-size: 8px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: #3d3325;
+      padding-bottom: 9px;
+      border-bottom: 1px solid #1a1510;
+      margin-bottom: 2px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 0;
+      border-bottom: 1px solid #100d08;
+      cursor: pointer;
+      transition: padding-left 0.2s ease;
+    }
+    .nav-link:hover { padding-left: 6px; }
+    .nav-link:hover .nav-link-name,
+    .nav-link.is-current .nav-link-name { color: #ede4d4; }
+    .nav-link.is-current .nav-link-name { font-style: italic; }
+
+    .nav-link-num {
+      font-family: 'Josefin Sans', sans-serif;
+      font-weight: 200;
+      font-size: 9px;
+      color: #28221a;
+      width: 20px;
+      flex-shrink: 0;
+      letter-spacing: 1px;
+    }
+    .nav-link-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 25px;
+      font-weight: 400;
+      color: #7a6850;
+      letter-spacing: 0.01em;
+      transition: color 0.2s ease;
+      line-height: 1.2;
+    }
+    .nav-link-name.is-header {
+      font-size: 18px;
+      font-style: italic;
+      color: #4a3f30;
+    }
+
+    /* =============================================
+       ARROW NAVIGATION
+    ============================================= */
+    .arrow-btn {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 100;
+      padding: 28px 14px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      mix-blend-mode: difference;
+      color: #fff;
+    }
+    .arrow-btn svg {
+      display: block;
+      width: 16px; height: 16px;
+      opacity: 0.3;
+      transition: opacity 0.2s;
+    }
+    .arrow-btn:hover svg { opacity: 0.85; }
+    #btn-prev { left: 2px; }
+    #btn-next { right: 2px; }
+    body:hover .arrow-btn { opacity: 1; }
+    .arrow-btn[hidden] { display: none; }
+
+    /* =============================================
+       PROGRESS DOTS
+    ============================================= */
+    #dots {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 7px;
+      z-index: 100;
+      align-items: center;
+    }
+    .dot {
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.18);
+      cursor: pointer;
+      transition: all 0.35s ease;
+      flex-shrink: 0;
+    }
+    .dot.is-active {
+      width: 20px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.55);
+    }
+
+    /* =============================================
+       GRAIN TEXTURE (reusable)
+    ============================================= */
+    .grain {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.045;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 200px;
+    }
+
+    /* =============================================
+       SLIDE: WELCOME
+    ============================================= */
+    .slide-welcome {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0e0b07;
+    }
+    .welcome-bg {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 65% 55% at 50% 52%, #261c0c 0%, #0e0b07 100%);
+    }
+
+    .slide-inner.welcome-inner {
+      position: relative;
+      text-align: center;
+      padding: 40px 28px;
+      max-width: 560px;
+      width: 100%;
+    }
+
+    .welcome-eyebrow {
+      font-family: 'Josefin Sans', sans-serif;
+      font-weight: 200;
+      font-size: 9px;
+      letter-spacing: 7px;
+      text-transform: uppercase;
+      color: #8a7a68;
+      margin-bottom: 44px;
+    }
+    .welcome-ornament {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 18px;
+      color: #4a3f2f;
+      margin-bottom: 8px;
+      opacity: 0.6;
+    }
+    .welcome-rule {
+      width: 1px;
+      height: 52px;
+      background: linear-gradient(to bottom, transparent, #5a4e3c, transparent);
+      margin: 0 auto 44px;
+    }
+    .welcome-preamble {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 17px;
+      font-weight: 300;
+      color: #8a7a68;
+      line-height: 1.75;
+      font-style: italic;
+      margin-bottom: 32px;
+      letter-spacing: 0.02em;
+    }
+    .welcome-message {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(26px, 4vw, 44px);
+      font-weight: 300;
+      font-style: italic;
+      color: #e8d9c0;
+      line-height: 1.35;
+      margin-bottom: 32px;
+      letter-spacing: -0.01em;
+    }
+    .welcome-placeholder {
+      color: #9a845f;
+      border-bottom: 1px dashed #4a3f2f;
+      padding-bottom: 2px;
+    }
+    .welcome-postscript {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 17px;
+      font-weight: 300;
+      color: #8a7a68;
+      line-height: 1.75;
+      font-style: italic;
+      letter-spacing: 0.02em;
+      margin-bottom: 56px;
+    }
+    .welcome-cta {
+      font-family: 'Josefin Sans', sans-serif;
+      font-weight: 300;
+      font-size: 9px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: #b8964a;
+      border-bottom: 1px solid rgba(184,150,74,0.35);
+      padding-bottom: 5px;
+      transition: color 0.25s, border-color 0.25s;
+    }
+    .welcome-cta:hover {
+      color: #ede4d4;
+      border-color: rgba(237,228,212,0.4);
+    }
+
+    /* =============================================
+       SLIDE: MENU INDEX
+    ============================================= */
+    .slide-index {
+      background: #0c0906;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      justify-content: center;
+    }
+    .index-bg {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 80% at 50% 50%, #181208 0%, #0a0805 100%);
+    }
+
+    .slide-inner.index-inner {
+      position: relative;
+      max-width: 440px;
+      width: 100%;
+      padding: 80px 28px 80px;
+      flex-shrink: 0;
+    }
+    .index-kicker {
+      font-family: 'Josefin Sans', sans-serif;
+      font-weight: 200;
+      font-size: 9px;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      color: #6e5e4a;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .index-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(42px, 6vw, 70px);
+      font-weight: 300;
+      color: #c8b898;
+      letter-spacing: -0.02em;
+      text-align: center;
+      margin-bottom: 60px;
+      line-height: 1;
+    }
+    .index-section { margin-bottom: 36px; }
+    .index-section-head {
+      font-family: 'Josefin Sans', sans-serif;
+      font-weight: 200;
+      font-size: 8px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: #6e5e4a;
+      padding-bottom: 9px;
+      border-bottom: 1px solid #2a2218;
+      margin-bottom: 4px;
+    }
+    .index-dish-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 11px 0;
+      border-bottom: 1px solid #120f0a;
+      cursor: pointer;
+      transition: padding-left 0.2s ease;
+    }
+    .index-dish-row:hover { padding-left: 8px; }
+    .index-dish-row:hover .index-dish-name { color: #e8d9bf; }
+    .index-placeholder-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 11px 0;
+      border-bottom: 1px solid #100d09;
+    }
+    .index-dish-n {
+      font-family: 'Josefin Sans', sans-serif;
+      font-size: 9px;
+      font-weight: 200;
+      color: #2a241c;
+      width: 18px;
+      flex-shrink: 0;
+      letter-spacing: 1px;
+    }
+    .index-dish-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 22px;
+      font-weight: 400;
+      color: #a08e72;
+      letter-spacing: 0.01em;
+      transition: color 0.2s;
+    }
+    .index-placeholder-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 18px;
+      font-weight: 300;
+      font-style: italic;
+      color: #5a4e3c;
+    }
+
+    /* =============================================
+       SLIDE: DISH (base layout)
+    ============================================= */
+    .slide-dish {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    @media (max-width: 768px) {
+      .slide-dish {
+        grid-template-columns: 1fr;
+        grid-template-rows: 42vh 1fr;
+      }
+    }
+
+    .dish-photo-panel {
+      position: relative;
+      overflow: hidden;
+    }
+    .dish-photo {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 8s ease;
+    }
+    .slide.is-active .dish-photo {
+      transform: scale(1.04);
+    }
+    .dish-photo-overlay {
+      position: absolute;
+      inset: 0;
+    }
+    .dish-photo-label {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+    }
+    .dish-photo-label-text {
+      font-family: 'Josefin Sans', sans-serif;
+      font-weight: 200;
+      font-size: 8px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.35);
+    }
+
+    .dish-info-panel {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: clamp(32px, 5vw, 80px) clamp(28px, 5vw, 72px);
+      overflow: hidden;
+    }
+
+    .slide-inner.dish-inner { position: relative; }
+
+    .dish-category-label {
+      font-family: 'Josefin Sans', sans-serif;
+      font-weight: 200;
+      font-size: 8px;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+    }
+    .dish-rule {
+      height: 1px;
+      width: 48px;
+      margin-bottom: 26px;
+      border: none;
+    }
+    .dish-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(34px, 4.5vw, 58px);
+      font-weight: 400;
+      font-style: italic;
+      line-height: 1.08;
+      margin-bottom: 28px;
+      letter-spacing: -0.01em;
+    }
+    .dish-desc {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(15px, 1.5vw, 17px);
+      font-weight: 300;
+      line-height: 1.8;
+      max-width: 36ch;
+      margin-bottom: 36px;
+    }
+    .dish-divider {
+      height: 1px;
+      border: none;
+      max-width: 180px;
+      margin-bottom: 22px;
+      opacity: 0.2;
+    }
+    .dish-ingredients {
+      font-family: 'Josefin Sans', sans-serif;
+      font-weight: 200;
+      font-size: 8px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      line-height: 1.8;
+    }
+
+    /* =============================================
+       SLIDE: CATEGORY (section divider)
+    ============================================= */
+    .slide-category {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: #0a0805; /* fallback — overridden by JS per-slide */
+    }
+    .category-bg {
+      position: absolute;
+      inset: 0;
+    }
+    .slide-inner.category-inner {
+      position: relative;
+      text-align: center;
+      padding: 40px 28px;
+    }
+    .cat-eyebrow {
+      font-family: 'Josefin Sans', sans-serif;
+      font-weight: 200;
+      font-size: 8px;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      margin-bottom: 28px;
+      opacity: 0.85;
+    }
+    .cat-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(56px, 10vw, 110px);
+      font-weight: 300;
+      letter-spacing: -0.025em;
+      line-height: 0.9;
+      margin-bottom: 36px;
+    }
+    .cat-rule {
+      width: 40px;
+      height: 1px;
+      margin: 0 auto 28px;
+      opacity: 0.25;
+    }
+    .cat-subtitle {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 17px;
+      font-weight: 300;
+      font-style: italic;
+      opacity: 0.65;
+      letter-spacing: 0.04em;
+    }
+
+    /* =============================================
+       RESPONSIVE
+    ============================================= */
+    @media (max-width: 600px) {
+      #menu-btn { top: 16px; right: 16px; }
+      #nav-overlay { padding: 70px 24px 48px; }
+      .dish-info-panel { padding: 28px 22px; }
+      .dish-desc { max-width: 100%; }
+    }
+
+    /* =============================================
+       NO-TRANSITION UTILITY (for instant jumps)
+    ============================================= */
+    .no-transition .slide,
+    .no-transition .slide-inner {
+      transition: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="slides-container"></div>
+
+  <button id="menu-btn" aria-label="Open navigation">
+    <span></span><span></span><span></span>
+  </button>
+
+  <div id="nav-overlay" role="dialog" aria-label="Menu navigation">
+    <div class="nav-inner">
+      <p class="nav-header">The Menu</p>
+      <div id="nav-links"></div>
+    </div>
+  </div>
+
+  <button class="arrow-btn" id="btn-prev" aria-label="Previous slide">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"
+         stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="15,18 9,12 15,6"></polyline>
+    </svg>
+  </button>
+  <button class="arrow-btn" id="btn-next" aria-label="Next slide">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"
+         stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="9,6 15,12 9,18"></polyline>
+    </svg>
+  </button>
+
+  <div id="dots" role="tablist" aria-label="Slide navigation"></div>
+
+  <script>
+  /* ================================================================
+     MENU DATA
+     ----------------------------------------------------------------
+     To add a dish: push a new object into any section's `dishes`
+     array, following the same shape as Cacio e Pepe below.
+     To add a new section: add a new key to MENU (and its key to
+     SECTION_ORDER) with a categorySlide config and dishes array.
+  ================================================================ */
+  const MENU = {
+    mains: {
+      label: 'Mains',
+      categorySlide: {
+        bg:       '#0d0a05',
+        gradient: 'radial-gradient(ellipse 70% 65% at 50% 52%, #1e1508 0%, #0a0704 100%)',
+        accent:   '#b8964a',
+        text:     '#e8d9bf',
+        muted:    '#6b5e40',
+        subtitle: 'The heart of the meal',
+      },
+      dishes: [
+        {
+          id: 'cacio-e-pepe',
+          name: 'Cacio e Pepe',
+          description: 'Rome\'s most uncompromising pasta. Pecorino Romano, Parmigiano-Reggiano, cracked black pepper — three ingredients held together by technique and heat. Nothing to hide behind.',
+          image: 'https://images.unsplash.com/photo-1612874742237-6526221588e3?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1551183053-bf91798d452e?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Spaghetti', 'Pecorino Romano', 'Parmigiano-Reggiano', 'Black Pepper'],
+          theme: {
+            bg:           '#1a1208',
+            accent:       '#b8964a',
+            accentMuted:  '#7a6040',
+            text:         '#e8d9bf',
+            muted:        '#7a6848',
+            imageOverlay: 'linear-gradient(to right, rgba(26,18,8,0.45) 0%, rgba(10,7,3,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'rigatoni-bolognese',
+          name: 'Rigatoni Bolognese',
+          description: 'A Sunday ragu from Bologna — beef slow-cooked with soffritto, white wine, and a whisper of milk until the meat becomes something tender and complex. Rigatoni catches every drop.',
+          image: 'https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Rigatoni', 'Beef', 'Soffritto', 'White Wine', 'Whole Milk', 'Parmigiano-Reggiano'],
+          theme: {
+            bg:           '#1a0d08',
+            accent:       '#9c3d22',
+            accentMuted:  '#6b3020',
+            text:         '#ecddd0',
+            muted:        '#8a5a48',
+            imageOverlay: 'linear-gradient(to right, rgba(26,13,8,0.5) 0%, rgba(15,7,4,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'matzo-ball-soup',
+          name: 'Matzo Ball Soup',
+          description: 'Golden broth drawn from hours of patience — aromatics, chicken, time. The matzo balls float soft and yielding, the kind your grandmother made on a day when the world needed settling.',
+          image: 'https://www.primalpalate.com/wp-content/uploads/2017/04/Paleo-Gluten-free-Matzo-Ball-Soup-10.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1576577445504-6af96477db52?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Chicken Broth', 'Matzo Meal', 'Schmaltz', 'Dill', 'Carrot', 'Celery'],
+          theme: {
+            bg:           '#100c02',
+            accent:       '#c8901a',
+            accentMuted:  '#7a5812',
+            text:         '#f0e8d0',
+            muted:        '#907240',
+            imageOverlay: 'linear-gradient(to right, rgba(16,12,2,0.5) 0%, rgba(8,6,1,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'turkey-meatballs',
+          name: 'Lemon Herbed Turkey Meatballs',
+          description: 'Bright, lemony turkey meatballs with fresh herbs, tucked over rice and creamy spinach. Comfort food that still feels light — like a date night dinner that doesn\'t leave you in a food coma.',
+          image: 'https://images.unsplash.com/photo-1529042410759-befb1204b468?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1585325701956-60dd9c8553bc?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Ground Turkey', 'Lemon', 'Garlic', 'Fresh Herbs', 'Paprika', 'Spinach', 'Rice', 'Oat Milk', 'Vegetable Broth'],
+          theme: {
+            bg:           '#080e07',
+            accent:       '#7ea832',
+            accentMuted:  '#4a6820',
+            text:         '#e4ecd8',
+            muted:        '#6a8450',
+            imageOverlay: 'linear-gradient(to right, rgba(8,14,7,0.5) 0%, rgba(4,8,3,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'teriyaki-chicken',
+          name: 'Teriyaki Chicken',
+          description: 'Sweet, savory teriyaki chicken over warm fried rice tossed with eggs and veggies. The kind of dinner that feels homemade, cozy, and ridiculously satisfying for how simple it is.',
+          image: 'https://downshiftology.com/wp-content/uploads/2020/03/Teriyaki-Chicken-6-1.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Chicken', 'Soy Sauce', 'Honey', 'Garlic', 'Scallions', 'Rice', 'Eggs', 'Carrots', 'Mushrooms'],
+          theme: {
+            bg:           '#0c0906',
+            accent:       '#c87820',
+            accentMuted:  '#7a4c10',
+            text:         '#f0e4ce',
+            muted:        '#8a6038',
+            imageOverlay: 'linear-gradient(to right, rgba(12,9,6,0.55) 0%, rgba(6,4,2,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'chicken-rice-pilaf',
+          name: 'Chicken Rice Pilaf',
+          description: 'A cozy bowl of rice pilaf, tender chicken, and warm spices. Simple, comforting, and the kind of dinner that fills the kitchen with a smell that feels like home.',
+          image: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Chicken', 'Rice', 'Chicken Broth', 'Garlic', 'Onion', 'Olive Oil', 'Parsley', 'Basil'],
+          theme: {
+            bg:           '#0e0b07',
+            accent:       '#b89060',
+            accentMuted:  '#7a5e38',
+            text:         '#f0e4d0',
+            muted:        '#8a7050',
+            imageOverlay: 'linear-gradient(to right, rgba(14,11,7,0.52) 0%, rgba(7,5,3,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'greek-lemon-chicken-soup',
+          name: 'Greek Lemon Chicken Soup',
+          description: 'Avgolemono — Greece\'s answer to chicken soup, and arguably the definitive version. Silky egg-lemon broth with orzo and shredded chicken. Bright and warming at once, the kind of bowl that makes the world feel manageable.',
+          image: 'https://i0.wp.com/www.sweetteaandthyme.com/wp-content/uploads/2019/03/greek-lemon-rice-soup-close.jpg?resize=1200%2C1500&ssl=1',
+          imageFallback: 'https://images.unsplash.com/photo-1603105037880-880cd4edfb0d?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Chicken', 'Chicken Broth', 'Orzo', 'Eggs', 'Lemon', 'Dill', 'Garlic'],
+          theme: {
+            bg:           '#07090e',
+            accent:       '#d4b830',
+            accentMuted:  '#7a6a18',
+            text:         '#f0ecd4',
+            muted:        '#6070a0',
+            imageOverlay: 'linear-gradient(to right, rgba(7,9,14,0.55) 0%, rgba(3,4,7,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'new-york-strip',
+          name: 'New York Strip',
+          description: 'Seared hard, then basted relentlessly in foaming butter with bruised garlic and rosemary until the crust is lacquered and dark. This is not a subtle dish. It doesn\'t need to be.',
+          image: 'https://images.unsplash.com/photo-1558030006-450675393462?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1546964124-0cce460f38ef?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['New York Strip', 'Unsalted Butter', 'Garlic', 'Rosemary', 'Kosher Salt', 'Black Pepper', 'Flaky Sea Salt'],
+          theme: {
+            bg:           '#0c0707',
+            accent:       '#9e2020',
+            accentMuted:  '#5e1212',
+            text:         '#f0e4e0',
+            muted:        '#8a5050',
+            imageOverlay: 'linear-gradient(to right, rgba(12,7,7,0.6) 0%, rgba(6,3,3,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'garlic-chicken',
+          name: 'Garlic Chicken',
+          description: 'Chicken thighs seared until golden, then braised in a pan sauce fragrant with roasted garlic and finished with butter. Spooned over white rice that soaks up every drop. The kind of meal that tastes like it took longer than it did.',
+          image: 'https://amandacooksandstyles.com/wp-content/uploads/2020/05/20200511_170050-3.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1527477396000-e27163b481c2?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Chicken Thighs', 'Garlic', 'Butter', 'Olive Oil', 'Chicken Broth', 'White Rice', 'Parsley'],
+          theme: {
+            bg:           '#0f0c07',
+            accent:       '#d4a030',
+            accentMuted:  '#806018',
+            text:         '#f2ecd8',
+            muted:        '#907848',
+            imageOverlay: 'linear-gradient(to right, rgba(15,12,7,0.54) 0%, rgba(7,6,3,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'buffalo-wings',
+          name: 'Buffalo Wings',
+          description: 'Wings fried until the skin shatters, then tossed in a sauce that\'s equal parts butter and heat. Unrefined, unsubtle, and completely impossible to stop eating.',
+          image: 'https://images.unsplash.com/photo-1608039858788-667850f129c0?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Chicken Wings', 'Hot Sauce', 'Butter', 'Garlic Powder', 'Celery Salt', 'Blue Cheese', 'Celery'],
+          theme: {
+            bg:           '#0e0804',
+            accent:       '#d45010',
+            accentMuted:  '#8a3008',
+            text:         '#f4e4d4',
+            muted:        '#9a5030',
+            imageOverlay: 'linear-gradient(to right, rgba(14,8,4,0.58) 0%, rgba(7,4,2,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'smash-burger',
+          name: 'Smash Burger',
+          description: 'Two thin patties pressed hard against a ripping hot griddle until the edges lace and the crust goes dark. American cheese melted over the top, everything on a soft bun. The burger reduced to its purest argument.',
+          image: 'https://images.unsplash.com/photo-1550317138-10000687a72b?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1586816001966-79b736744398?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Ground Beef', 'American Cheese', 'White Onion', 'Pickles', 'Yellow Mustard', 'Butter', 'Brioche Bun'],
+          theme: {
+            bg:           '#090807',
+            accent:       '#c47820',
+            accentMuted:  '#784810',
+            text:         '#f0ead8',
+            muted:        '#887040',
+            imageOverlay: 'linear-gradient(to right, rgba(9,8,7,0.6) 0%, rgba(4,4,3,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'breaded-chicken',
+          name: 'Breaded Chicken',
+          description: 'A chicken cutlet pounded thin, dredged through flour, egg, and seasoned breadcrumbs, then pan-fried until the crust is shattering gold. Simple technique, deeply satisfying result.',
+          image: 'https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1599861595840-a3789b25d4be?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Chicken Breast', 'Panko Breadcrumbs', 'Parmesan', 'Eggs', 'Flour', 'Garlic Powder', 'Lemon'],
+          theme: {
+            bg:           '#100e08',
+            accent:       '#d4b040',
+            accentMuted:  '#806820',
+            text:         '#f4eed8',
+            muted:        '#908850',
+            imageOverlay: 'linear-gradient(to right, rgba(16,14,8,0.54) 0%, rgba(8,7,4,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        /* ── Add more Mains dishes here ── */
+      ]
+    },
+
+    sides: {
+      label: 'Sides',
+      categorySlide: {
+        bg:       '#07100a',
+        gradient: 'radial-gradient(ellipse 70% 65% at 50% 52%, #0d2016 0%, #060c08 100%)',
+        accent:   '#6a9070',
+        text:     '#c4d8c8',
+        muted:    '#3d5e48',
+        subtitle: 'To accompany',
+      },
+      dishes: [
+        {
+          id: 'pearled-couscous',
+          name: 'Pearled Couscous',
+          description: 'Tender pasta pearls toasted until nutty, then simmered in broth with aromatics and finished with lemon. Light enough to let the mains breathe, satisfying enough to stand on its own.',
+          image: 'https://www.thegeneticchef.com/wp-content/uploads/2019/06/LemonHerbCouscous-7.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Pearl Couscous', 'Chicken Broth', 'Olive Oil', 'Garlic', 'Lemon', 'Parsley'],
+          theme: {
+            bg:           '#100e08',
+            accent:       '#c8a050',
+            accentMuted:  '#7a6030',
+            text:         '#f0e8d4',
+            muted:        '#8a7448',
+            imageOverlay: 'linear-gradient(to right, rgba(16,14,8,0.52) 0%, rgba(8,7,4,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'rice-pilaf',
+          name: 'Rice Pilaf',
+          description: 'Long-grain rice toasted in butter, cooked in broth until each grain is separate and fluffy. Simple and honest — the side that quietly holds everything together.',
+          image: 'https://www.errenskitchen.com/wp-content/uploads/2014/03/vegitarian-rice-pilaf.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1536304929831-ee1ca9d44906?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Long-Grain Rice', 'Butter', 'Chicken Broth', 'Onion', 'Garlic', 'Parsley'],
+          theme: {
+            bg:           '#0d0c09',
+            accent:       '#a09868',
+            accentMuted:  '#6a6440',
+            text:         '#ede8d8',
+            muted:        '#7a7050',
+            imageOverlay: 'linear-gradient(to right, rgba(13,12,9,0.5) 0%, rgba(6,6,4,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'roasted-broccoli',
+          name: 'Roasted Broccoli',
+          description: 'High heat, olive oil, salt. The edges char and the crowns crisp while the stems turn tender. Roasting does what boiling never could — it makes broccoli worth wanting.',
+          image: 'https://images.unsplash.com/photo-1459411621453-7b03977f4bfc?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1584868084903-c4c7b33f55c7?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Broccoli', 'Olive Oil', 'Garlic', 'Lemon', 'Flaky Salt', 'Black Pepper'],
+          theme: {
+            bg:           '#070d08',
+            accent:       '#4a8040',
+            accentMuted:  '#2e5228',
+            text:         '#d8edd8',
+            muted:        '#506850',
+            imageOverlay: 'linear-gradient(to right, rgba(7,13,8,0.55) 0%, rgba(3,6,4,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'kale-chips',
+          name: 'Kale Chips',
+          description: 'Leaves rubbed with oil, seasoned, and baked until impossibly crisp. They shatter. They disappear. You\'ll eat more than you planned and feel no guilt about it.',
+          image: 'https://www.allrecipes.com/thmb/mG3tpzT8HHjiYp3Ho9-YbGqa0No=/1500x0/filters:no_upscale():max_bytes(150000):strip_icc()/176957-baked-kale-chips-DDMFS-4x3-40fcece9965d47278e7f590304d6861c.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Tuscan Kale', 'Olive Oil', 'Flaky Salt', 'Black Pepper'],
+          theme: {
+            bg:           '#08100a',
+            accent:       '#7aaa28',
+            accentMuted:  '#486818',
+            text:         '#dcecd0',
+            muted:        '#567040',
+            imageOverlay: 'linear-gradient(to right, rgba(8,16,10,0.55) 0%, rgba(4,8,5,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'mashed-potatoes',
+          name: 'Mashed Potatoes',
+          description: 'Yukon Golds mashed with enough butter to make you reconsider everything you think you know about restraint. Creamy, rich, and completely unapologetic about it.',
+          image: 'https://www.theirishmanswife.com/wp-content/uploads/2022/05/Creamy-Mashed-Potato.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1543339308-43e59d6b73a6?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Yukon Gold Potatoes', 'Unsalted Butter', 'Heavy Cream', 'Salt', 'White Pepper'],
+          theme: {
+            bg:           '#0e0e0b',
+            accent:       '#d0c08a',
+            accentMuted:  '#887848',
+            text:         '#f4f0e0',
+            muted:        '#908870',
+            imageOverlay: 'linear-gradient(to right, rgba(14,14,11,0.5) 0%, rgba(7,7,5,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'baked-potato',
+          name: 'Baked Potato',
+          description: 'A potato roasted low and slow until the skin crisps and the inside turns fluffy and steaming. Dressed simply. Sometimes the most honest thing on the table is the best thing.',
+          image: 'https://www.southernliving.com/thmb/HMPqNFqiuvAEo6_Cviq1FU8UNac=/1500x0/filters:no_upscale():max_bytes(150000):strip_icc()/Air_Fryer_Baked_Potatoes_008-64fb85c3e7c448faa1fac78e0c4b0b89.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1518977822534-7049a61ee0c2?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Russet Potato', 'Olive Oil', 'Butter', 'Flaky Salt', 'Sour Cream', 'Chives'],
+          theme: {
+            bg:           '#100d08',
+            accent:       '#9a7840',
+            accentMuted:  '#5e4a22',
+            text:         '#eeddd0',
+            muted:        '#7a6040',
+            imageOverlay: 'linear-gradient(to right, rgba(16,13,8,0.54) 0%, rgba(8,6,4,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'tomato-mozzarella',
+          name: 'Tomato Mozzarella',
+          description: 'Ripe tomatoes, fresh mozzarella, torn basil, good olive oil, a pinch of flaky salt. Summer on a plate. Nothing more is needed — and nothing should be added.',
+          image: 'https://whatsgabycooking.com/wp-content/uploads/2023/06/Dinner-Party-__-Traditional-Caprese-1.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1592417817098-8fd3d9eb14a5?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Heirloom Tomatoes', 'Fresh Mozzarella', 'Basil', 'Olive Oil', 'Flaky Salt', 'Black Pepper'],
+          theme: {
+            bg:           '#0e0808',
+            accent:       '#c03838',
+            accentMuted:  '#7a2020',
+            text:         '#f4e8e8',
+            muted:        '#9a5858',
+            imageOverlay: 'linear-gradient(to right, rgba(14,8,8,0.54) 0%, rgba(7,4,4,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        /* ── Add Sides dishes here ── */
+      ]
+    },
+
+    desserts: {
+      label: 'Desserts',
+      categorySlide: {
+        bg:       '#0e080b',
+        gradient: 'radial-gradient(ellipse 70% 65% at 50% 52%, #200e14 0%, #0a0608 100%)',
+        accent:   '#a87080',
+        text:     '#d8c4c8',
+        muted:    '#6e4858',
+        subtitle: 'A sweet close',
+      },
+      dishes: [
+        {
+          id: 'ice-cream',
+          name: 'Ice Cream',
+          description: 'Cold, creamy, and completely non-negotiable. A perfect scoop needs nothing added — just a moment to soften at the edges before it disappears.',
+          image: 'https://www.hillcountrychocolate.com/cdn/shop/articles/what-is-it-called-when-you-mix-chocolate-and-vanilla-ice-cream-298221.jpg?v=1722987406',
+          imageFallback: 'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Cream', 'Whole Milk', 'Sugar', 'Egg Yolks', 'Vanilla Bean'],
+          theme: {
+            bg:           '#0a080e',
+            accent:       '#c0a8d8',
+            accentMuted:  '#705888',
+            text:         '#f4f0f8',
+            muted:        '#7868a0',
+            imageOverlay: 'linear-gradient(to right, rgba(10,8,14,0.5) 0%, rgba(5,4,7,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'chocolate-chip-cookies',
+          name: 'Chocolate Chip Cookies',
+          description: 'Pulled from the oven while the center is still soft and the edges just beginning to set. The kind your whole house smells like for hours. Finished with a pinch of flaky salt.',
+          image: 'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Butter', 'Brown Sugar', 'Flour', 'Chocolate Chips', 'Eggs', 'Vanilla', 'Flaky Salt'],
+          theme: {
+            bg:           '#100c07',
+            accent:       '#c07830',
+            accentMuted:  '#784820',
+            text:         '#f4e8d4',
+            muted:        '#906040',
+            imageOverlay: 'linear-gradient(to right, rgba(16,12,7,0.54) 0%, rgba(8,6,3,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'brownies',
+          name: 'Brownies',
+          description: 'Dense, fudgy, uncompromisingly chocolate. The edges crisp, the center yielding, a crackled top that gives way to something close to ganache underneath. Cut them small — you\'ll go back.',
+          image: 'https://www.southernliving.com/thmb/eLSgazITlYrKf9EFTR9y1L2mSxg=/1500x0/filters:no_upscale():max_bytes(150000):strip_icc()/Southern-Living-Homemade_Brownies_023-3c582f0fba1842dd918a3d9c26c1ab59.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1515037893149-de7f840978e2?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Dark Chocolate', 'Butter', 'Sugar', 'Eggs', 'Flour', 'Cocoa Powder', 'Flaky Salt'],
+          theme: {
+            bg:           '#080604',
+            accent:       '#8a4820',
+            accentMuted:  '#503010',
+            text:         '#ead8d0',
+            muted:        '#7a5040',
+            imageOverlay: 'linear-gradient(to right, rgba(8,6,4,0.6) 0%, rgba(4,3,2,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'berries',
+          name: 'Berries',
+          description: 'Just berries, at their peak. Sometimes the simplest ending is the most satisfying — no embellishment required, no apology needed.',
+          image: 'https://images.unsplash.com/photo-1498557850523-fd3d118b962e?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Strawberries', 'Blueberries', 'Raspberries', 'Blackberries', 'Mint'],
+          theme: {
+            bg:           '#0c0810',
+            accent:       '#a02878',
+            accentMuted:  '#601848',
+            text:         '#f2e4f0',
+            muted:        '#804878',
+            imageOverlay: 'linear-gradient(to right, rgba(12,8,16,0.5) 0%, rgba(6,4,8,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        /* ── Add Desserts dishes here ── */
+      ]
+    },
+
+    drinks: {
+      label: 'Drinks',
+      categorySlide: {
+        bg:       '#08080f',
+        gradient: 'radial-gradient(ellipse 70% 65% at 50% 52%, #181838 0%, #08080f 100%)',
+        accent:   '#8090d0',
+        text:     '#d8dcf0',
+        muted:    '#9098c0',
+        subtitle: 'To raise a glass',
+      },
+      dishes: [
+        {
+          id: 'white-wine',
+          name: 'White Wine',
+          description: 'Cool, pale, and unhurried. Pour it cold and let everything else slow down around it. The glass that signals the evening has properly begun.',
+          image: 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1558346490-a72e53ae2d4f?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Chardonnay', 'Sauvignon Blanc', 'Served chilled'],
+          theme: {
+            bg:           '#08100c',
+            accent:       '#d0c870',
+            accentMuted:  '#808848',
+            text:         '#f4f2e4',
+            muted:        '#7a9068',
+            imageOverlay: 'linear-gradient(to right, rgba(8,16,12,0.52) 0%, rgba(4,8,6,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'red-wine',
+          name: 'Red Wine',
+          description: 'A glass that rewards patience — swirl it, breathe it in, take your time. The evening has nowhere to be and neither do you.',
+          image: 'https://images.unsplash.com/photo-1474722883778-792e7990302f?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1553361371-9b22f78e8b1d?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Cabernet Sauvignon', 'Pinot Noir', 'Served at room temperature'],
+          theme: {
+            bg:           '#0e0508',
+            accent:       '#8c2040',
+            accentMuted:  '#541228',
+            text:         '#f2e4e8',
+            muted:        '#7a4058',
+            imageOverlay: 'linear-gradient(to right, rgba(14,5,8,0.56) 0%, rgba(7,2,4,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'moscow-mule',
+          name: 'Moscow Mule',
+          description: 'Vodka, ginger beer, and lime in a copper mug cold enough to sweat through. Bright, snappy, and dangerously easy to keep drinking long after you planned to stop.',
+          image: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?auto=format&fit=crop&w=1600&q=85',
+          imageFallback: 'https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Vodka', 'Ginger Beer', 'Lime Juice', 'Fresh Lime', 'Mint'],
+          theme: {
+            bg:           '#0e0b07',
+            accent:       '#c87828',
+            accentMuted:  '#7a4c18',
+            text:         '#f2ead8',
+            muted:        '#907248',
+            imageOverlay: 'linear-gradient(to right, rgba(14,11,7,0.52) 0%, rgba(7,5,3,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'espresso-martini',
+          name: 'Espresso Martini',
+          description: 'A shot of espresso shaken hard with vodka and coffee liqueur until a perfect foam crowns the surface. The night\'s second wind, poured cold into a chilled glass.',
+          image: 'https://www.halfbakedharvest.com/wp-content/uploads/2020/11/Vanilla-Espresso-Martini-1.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1575023782549-62ca0d244b39?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Vodka', 'Fresh Espresso', 'Kahlúa', 'Simple Syrup'],
+          theme: {
+            bg:           '#070706',
+            accent:       '#c89848',
+            accentMuted:  '#785828',
+            text:         '#f0e8d8',
+            muted:        '#887050',
+            imageOverlay: 'linear-gradient(to right, rgba(7,7,6,0.62) 0%, rgba(3,3,2,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        {
+          id: 'transfusion',
+          name: 'Transfusion',
+          description: 'Vodka, grape juice, ginger ale, and a squeeze of lime. The kind of drink that doesn\'t take itself seriously — which is exactly why you keep reaching for it.',
+          image: 'https://www.liquor.com/thmb/5q9Kh44ZGpqBL0GdzE24XAMPcXw=/1500x0/filters:no_upscale():max_bytes(150000):strip_icc()/__opt__aboutcom__coeus__resources__content_migration__liquor__2015__09__23134410__drink-me-now-concord-grapes-Tranfusion-Cocktail-Park-Avenue-Autumn-720x720-recipe-79785fbb1534438c9424428e512ac5d4.jpg',
+          imageFallback: 'https://images.unsplash.com/photo-1529543544282-ea669407fca3?auto=format&fit=crop&w=1600&q=85',
+          ingredients: ['Vodka', 'Grape Juice', 'Ginger Ale', 'Lime Juice', 'Fresh Lime'],
+          theme: {
+            bg:           '#0c0810',
+            accent:       '#8840b0',
+            accentMuted:  '#502868',
+            text:         '#f0e4f8',
+            muted:        '#7050a0',
+            imageOverlay: 'linear-gradient(to right, rgba(12,8,16,0.52) 0%, rgba(6,4,8,0.1) 60%)',
+            grain:        true,
+          }
+        },
+        /* ── Add Drinks here ── */
+      ]
+    }
+  };
+
+  /* ================================================================
+     SECTION ORDER — controls left-to-right slide sequence
+  ================================================================ */
+  const SECTION_ORDER = ['mains', 'sides', 'desserts', 'drinks'];
+
+  /* ================================================================
+     BUILD SLIDES ARRAY
+     Each entry fully describes one slide; rendering reads from here.
+  ================================================================ */
+  const SLIDES = [];
+  SLIDES.push({ id: 'welcome',    type: 'welcome', label: 'Welcome' });
+  SLIDES.push({ id: 'menu-index', type: 'index',   label: 'The Menu' });
+
+  let dishCounter = 0;
+  SECTION_ORDER.forEach(key => {
+    const section = MENU[key];
+    SLIDES.push({
+      id:          `cat-${key}`,
+      type:        'category',
+      sectionKey:  key,
+      label:       section.label,
+      config:      section.categorySlide,
+      navGroup:    section.label,
+      isNavHeader: true,
+    });
+    section.dishes.forEach(dish => {
+      dishCounter++;
+      SLIDES.push({
+        id:           dish.id,
+        type:         'dish',
+        sectionKey:   key,
+        sectionLabel: section.label,
+        dishNum:      dishCounter,
+        dish,
+        label:        dish.name,
+        navGroup:     section.label,
+      });
+    });
+  });
+
+  /* ================================================================
+     STATE
+  ================================================================ */
+  let currentIndex = -1;
+  let isAnimating  = false;
+  let touchStartX  = 0;
+  let navOpen      = false;
+
+  /* ================================================================
+     SLIDE RENDERING
+  ================================================================ */
+  function buildSlides() {
+    const container = document.getElementById('slides-container');
+    SLIDES.forEach((slide, i) => {
+      const el = document.createElement('div');
+      el.className = 'slide';
+      el.id = `slide-${slide.id}`;
+      el.dataset.index = i;
+
+      switch (slide.type) {
+        case 'welcome':  renderWelcome(el);        break;
+        case 'index':    renderIndex(el);          break;
+        case 'dish':     renderDish(el, slide);    break;
+        case 'category': renderCategory(el, slide); break;
+      }
+
+      container.appendChild(el);
+    });
+  }
+
+  function renderWelcome(el) {
+    el.classList.add('slide-welcome');
+    el.innerHTML = `
+      <div class="welcome-bg"></div>
+      <div class="grain"></div>
+      <div class="slide-inner welcome-inner">
+        <p class="welcome-eyebrow">An Intimate Dinner</p>
+        <div class="welcome-rule"></div>
+        <p class="welcome-preamble">
+          Tonight we gather around a table<br>
+          set with care and intention.
+        </p>
+        <h1 class="welcome-message">
+          <span class="welcome-placeholder">May all your food cravings come to rest</span>
+        </h1>
+        <p class="welcome-postscript">
+          Each dish was chosen with you in mind.<br>
+          May the evening be something to remember.
+        </p>
+        <button class="welcome-cta" onclick="jumpTo(1)">View the Menu</button>
+      </div>
+    `;
+  }
+
+  function renderIndex(el) {
+    el.classList.add('slide-index');
+
+    let sectionsHtml = '';
+    let count = 0;
+
+    SECTION_ORDER.forEach(key => {
+      const section = MENU[key];
+      let rowsHtml = '';
+
+      if (section.dishes.length > 0) {
+        section.dishes.forEach(dish => {
+          count++;
+          const idx = SLIDES.findIndex(s => s.id === dish.id);
+          rowsHtml += `
+            <div class="index-dish-row" onclick="jumpTo(${idx})">
+              <span class="index-dish-n">${String(count).padStart(2, '0')}</span>
+              <span class="index-dish-name">${dish.name}</span>
+            </div>
+          `;
+        });
+      } else {
+        rowsHtml = `
+          <div class="index-placeholder-row">
+            <span class="index-dish-n">—</span>
+            <span class="index-placeholder-name">More to come</span>
+          </div>
+        `;
+      }
+
+      sectionsHtml += `
+        <div class="index-section">
+          <div class="index-section-head">${section.label}</div>
+          ${rowsHtml}
+        </div>
+      `;
+    });
+
+    el.innerHTML = `
+      <div class="index-bg"></div>
+      <div class="grain"></div>
+      <div class="slide-inner index-inner">
+        <p class="index-kicker">This Evening</p>
+        <h2 class="index-title">The Menu</h2>
+        ${sectionsHtml}
+      </div>
+    `;
+  }
+
+  function renderDish(el, slideData) {
+    const { dish, sectionLabel } = slideData;
+    const t = dish.theme;
+
+    el.classList.add('slide-dish');
+    el.style.backgroundColor = t.bg;
+    el.style.background      = t.bg;
+
+    el.innerHTML = `
+      <div class="dish-photo-panel">
+        <img
+          class="dish-photo"
+          src="${dish.image}"
+          alt="${dish.name}"
+          loading="eager"
+          onerror="this.src='${dish.imageFallback || dish.image}'"
+        >
+        <div class="dish-photo-overlay" style="background:${t.imageOverlay || 'rgba(0,0,0,0.15)'}"></div>
+        <div class="dish-photo-label">
+          <span class="dish-photo-label-text">${sectionLabel}</span>
+        </div>
+      </div>
+      <div class="dish-info-panel" style="background:${t.bg}">
+        ${t.grain ? '<div class="grain"></div>' : ''}
+        <div class="slide-inner dish-inner">
+          <p class="dish-category-label" style="color:${t.muted}">${sectionLabel}</p>
+          <hr class="dish-rule" style="background:linear-gradient(90deg,${t.accent},transparent)">
+          <h1 class="dish-name" style="color:${t.text}">${dish.name}</h1>
+          <p class="dish-desc" style="color:${t.muted}">${dish.description}</p>
+          <hr class="dish-divider" style="background:${t.accent}">
+          <p class="dish-ingredients" style="color:${t.accentMuted || t.muted}">${dish.ingredients.join(' · ')}</p>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderCategory(el, slideData) {
+    const c = slideData.config;
+    el.classList.add('slide-category');
+    // Set both shorthand and longhand so neither browser quirks nor specificity can strip it
+    el.style.backgroundColor = c.bg;
+    el.style.background      = c.bg;
+
+    el.innerHTML = `
+      <div class="category-bg" style="background-color:${c.bg}; background-image:${c.gradient}"></div>
+      <div class="grain"></div>
+      <div class="slide-inner category-inner">
+        <p class="cat-eyebrow" style="color:${c.muted}">— The Menu —</p>
+        <h2 class="cat-title" style="color:${c.text}">${slideData.label}</h2>
+        <hr class="cat-rule" style="background:${c.accent}; border:none">
+        <p class="cat-subtitle" style="color:${c.text}">${c.subtitle || ''}</p>
+      </div>
+    `;
+
+    // Re-apply after innerHTML in case any browser resets inline styles on DOM replacement
+    el.style.backgroundColor = c.bg;
+  }
+
+  /* ================================================================
+     NAV OVERLAY BUILDING
+  ================================================================ */
+  function buildNav() {
+    const linksEl = document.getElementById('nav-links');
+    let html = '';
+
+    // Welcome + Index at top
+    [{id:'welcome',label:'Welcome'},{id:'menu-index',label:'The Menu'}].forEach(({ id, label }) => {
+      const idx = SLIDES.findIndex(s => s.id === id);
+      html += `
+        <div class="nav-link" data-slide-index="${idx}" onclick="jumpTo(${idx}); closeNav();">
+          <span class="nav-link-num">—</span>
+          <span class="nav-link-name">${label}</span>
+        </div>
+      `;
+    });
+
+    html += '<div style="height:20px"></div>';
+
+    // One section block per section
+    SECTION_ORDER.forEach(key => {
+      const section = MENU[key];
+      html += `<div class="nav-section">`;
+      html += `<div class="nav-section-label">${section.label}</div>`;
+
+      // Category slide link
+      const catIdx = SLIDES.findIndex(s => s.id === `cat-${key}`);
+      html += `
+        <div class="nav-link" data-slide-index="${catIdx}" onclick="jumpTo(${catIdx}); closeNav();">
+          <span class="nav-link-num">—</span>
+          <span class="nav-link-name is-header">Overview</span>
+        </div>
+      `;
+
+      // Dish slide links
+      section.dishes.forEach(dish => {
+        const dishSlide = SLIDES.find(s => s.id === dish.id);
+        if (!dishSlide) return;
+        const dishIdx = SLIDES.indexOf(dishSlide);
+        html += `
+          <div class="nav-link" data-slide-index="${dishIdx}" onclick="jumpTo(${dishIdx}); closeNav();">
+            <span class="nav-link-num">${String(dishSlide.dishNum).padStart(2,'0')}</span>
+            <span class="nav-link-name">${dish.name}</span>
+          </div>
+        `;
+      });
+
+      html += `</div>`;
+    });
+
+    linksEl.innerHTML = html;
+  }
+
+  /* ================================================================
+     DOTS
+  ================================================================ */
+  function buildDots() {
+    const dotsEl = document.getElementById('dots');
+    SLIDES.forEach((_, i) => {
+      const d = document.createElement('div');
+      d.className = 'dot';
+      d.setAttribute('role', 'tab');
+      d.setAttribute('aria-label', `Slide ${i + 1}`);
+      d.addEventListener('click', () => jumpTo(i));
+      dotsEl.appendChild(d);
+    });
+  }
+
+  /* ================================================================
+     NAVIGATION LOGIC
+  ================================================================ */
+
+  // Sequential, animated — for arrow keys / swipe / arrow buttons
+  function animateTo(target) {
+    if (target < 0 || target >= SLIDES.length) return;
+    if (target === currentIndex) return;
+    if (isAnimating) return;
+
+    isAnimating = true;
+    currentIndex = target;
+
+    document.querySelectorAll('.slide').forEach((el, i) => {
+      el.classList.toggle('is-active', i === currentIndex);
+      el.classList.toggle('is-prev',   i < currentIndex);
+    });
+
+    updateUI();
+    setTimeout(() => { isAnimating = false; }, 950);
+  }
+
+  // Instant — for nav overlay / index / welcome CTA jumps
+  function jumpTo(target) {
+    if (target < 0 || target >= SLIDES.length) return;
+    if (target === currentIndex) return;
+
+    currentIndex = target;
+
+    // Disable transitions, set positions, force reflow, re-enable
+    document.body.classList.add('no-transition');
+    document.querySelectorAll('.slide').forEach((el, i) => {
+      el.classList.toggle('is-active', i === currentIndex);
+      el.classList.toggle('is-prev',   i < currentIndex);
+    });
+    document.body.offsetHeight; // reflow
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.body.classList.remove('no-transition');
+    }));
+
+    updateUI();
+  }
+
+  function prev() { animateTo(currentIndex - 1); }
+  function next() { animateTo(currentIndex + 1); }
+
+  function toggleNav() {
+    navOpen = !navOpen;
+    document.getElementById('nav-overlay').classList.toggle('open', navOpen);
+    document.getElementById('menu-btn').classList.toggle('open', navOpen);
+  }
+
+  function closeNav() {
+    navOpen = false;
+    document.getElementById('nav-overlay').classList.remove('open');
+    document.getElementById('menu-btn').classList.remove('open');
+  }
+
+  /* ================================================================
+     UI STATE SYNC
+  ================================================================ */
+  function updateUI() {
+    // Dots
+    document.querySelectorAll('.dot').forEach((d, i) => {
+      d.classList.toggle('is-active', i === currentIndex);
+    });
+
+    // Nav links
+    document.querySelectorAll('.nav-link[data-slide-index]').forEach(link => {
+      const idx = parseInt(link.dataset.slideIndex);
+      link.classList.toggle('is-current', idx === currentIndex);
+    });
+
+    // Arrow visibility
+    const prev = document.getElementById('btn-prev');
+    const next = document.getElementById('btn-next');
+    prev.hidden = currentIndex <= 0;
+    next.hidden = currentIndex >= SLIDES.length - 1;
+  }
+
+  /* ================================================================
+     EVENT LISTENERS
+  ================================================================ */
+  function attachEvents() {
+    document.getElementById('menu-btn').addEventListener('click', toggleNav);
+    document.getElementById('btn-prev').addEventListener('click', prev);
+    document.getElementById('btn-next').addEventListener('click', next);
+
+    // Keyboard
+    document.addEventListener('keydown', e => {
+      if (navOpen) { if (e.key === 'Escape') closeNav(); return; }
+      if (e.key === 'ArrowLeft')  prev();
+      if (e.key === 'ArrowRight') next();
+    });
+
+    // Touch swipe
+    document.addEventListener('touchstart', e => {
+      touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+
+    document.addEventListener('touchend', e => {
+      if (navOpen) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 48) {
+        if (dx < 0) next();
+        else prev();
+      }
+    }, { passive: true });
+
+    // Close nav on overlay background click
+    document.getElementById('nav-overlay').addEventListener('click', e => {
+      if (e.target === document.getElementById('nav-overlay')) closeNav();
+    });
+  }
+
+  /* ================================================================
+     INIT
+  ================================================================ */
+  function init() {
+    buildSlides();
+    buildNav();
+    buildDots();
+    attachEvents();
+    jumpTo(0);
+  }
+
+  init();
+  </script>
+</body>
+</html>
